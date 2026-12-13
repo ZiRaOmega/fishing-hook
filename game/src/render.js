@@ -261,17 +261,8 @@ export function renderGame(ctx, g) {
     drawFish(ctx, bf.entry.species, bf.x, bf.y, bf.len, bf.dir, 0, bf.phase, 0.94);
   }
 
-  // Warm sun reflection band shimmering across the surface water
-  ctx.save();
-  for (let i = 0; i < 9; i++) {
-    const rw = 96 - i * 8;
-    const rx = sunX + Math.sin(g.t * 1.6 + i * 0.9) * (6 + i * 2);
-    const ry = WATER.surfaceY + 2 + i * 4.5;
-    ctx.fillStyle = pal.sun;
-    ctx.globalAlpha = 0.24 - i * 0.022;
-    ctx.fillRect(rx - rw * 0.5, ry, rw, 2.2);
-  }
-  ctx.restore();
+  // Shimmering column of light from the sun (or moon at night) down to the waterline with 5 drifting glints
+  drawLightColumn(ctx, g, sunX, sunY, pal);
 
   // Surface shimmer & lily pads
   ctx.strokeStyle = 'rgba(255, 248, 224, 0.62)';
@@ -312,7 +303,7 @@ export function renderGame(ctx, g) {
   } else if (g.mode === 'wait' && g.cast) {
     const biteAlert = Boolean(g.bite && g.bite.phase === 'take');
     const fy = WATER.surfaceY + g.cast.bob;
-    drawLine(ctx, tip.x, tip.y, g.cast.x, fy, biteAlert ? 0.85 : 0.22, biteAlert ? '#ffd36b' : '#dfe8ee');
+    drawLine(ctx, tip.x, tip.y, g.cast.x, fy, biteAlert ? 0.34 : 0.16, biteAlert ? '#ffd36b' : '#dfe8ee');
     const hk = hookPosition(g);
     if (hk) {
       ctx.strokeStyle = 'rgba(220, 236, 240, 0.6)';
@@ -380,6 +371,59 @@ export function renderGame(ctx, g) {
   ctx.restore();
 }
 
+function drawLightColumn(ctx, g, lightX, lightY, pal) {
+  const isNight = g.hour >= 19.2;
+  const rgbStr = isNight ? '210, 228, 255' : '255, 222, 148';
+  const glintCol = isNight ? '#e8f2ff' : '#fff2c4';
+  const topY = Math.max(70, lightY);
+  const surfY = WATER.surfaceY;
+
+  ctx.save();
+  // Vertical soft gradient column from light source down to the waterline and upper water
+  const colW = 136;
+  const vGrad = ctx.createLinearGradient(0, topY, 0, surfY + 72);
+  vGrad.addColorStop(0, `rgba(${rgbStr}, 0.04)`);
+  vGrad.addColorStop(0.45, `rgba(${rgbStr}, 0.22)`);
+  vGrad.addColorStop(0.76, `rgba(${rgbStr}, 0.34)`);
+  vGrad.addColorStop(1, `rgba(${rgbStr}, 0)`);
+
+  const hMask = ctx.createLinearGradient(lightX - colW * 0.5, 0, lightX + colW * 0.5, 0);
+  hMask.addColorStop(0, 'rgba(0,0,0,0)');
+  hMask.addColorStop(0.5, 'rgba(0,0,0,1)');
+  hMask.addColorStop(1, 'rgba(0,0,0,0)');
+  void hMask;
+
+  // Tapered soft vertical light shaft (narrower at source, wider at waterline)
+  const layers = [
+    { halfTop: 22, halfBot: 68, alpha: 0.32 },
+    { halfTop: 12, halfBot: 40, alpha: 0.42 },
+  ];
+  for (const layer of layers) {
+    ctx.globalAlpha = layer.alpha;
+    ctx.fillStyle = vGrad;
+    ctx.beginPath();
+    ctx.moveTo(lightX - layer.halfTop, topY);
+    ctx.lineTo(lightX + layer.halfTop, topY);
+    ctx.lineTo(lightX + layer.halfBot, surfY + 72);
+    ctx.lineTo(lightX - layer.halfBot, surfY + 72);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 5 thin horizontal glints drifting slowly along the illuminated waterline
+  ctx.fillStyle = glintCol;
+  for (let i = 0; i < 5; i++) {
+    const drift = Math.sin(g.t * (0.55 + i * 0.13) + i * 1.45) * (10 + i * 3);
+    const w = 88 - i * 12;
+    const gx = lightX + drift - w * 0.5;
+    const gy = surfY + 1 + i * 8.5;
+    ctx.globalAlpha = 0.78 - i * 0.12;
+    ctx.fillRect(gx, gy, w, 2);
+  }
+  ctx.restore();
+  void pal;
+}
+
 function drawClouds(ctx, t, pal) {
   const puffs = [
     { x: 180, y: 108, rx: 86, ry: 18 },
@@ -438,15 +482,22 @@ function drawShoreFlora(ctx, t, dusk) {
 }
 
 function drawLine(ctx, x0, y0, x1, y1, taut, colour, width = 1.6) {
-  const slack = Math.max(0, 1 - clamp(taut, 0, 1));
-  const midX = (x0 + x1) * 0.5;
-  const midY = (y0 + y1) * 0.5 + slack * slack * 68;
+  const tension = clamp(taut, 0, 1);
   ctx.save();
   ctx.strokeStyle = colour;
   ctx.lineWidth = width;
   ctx.beginPath();
   ctx.moveTo(x0, y0);
-  ctx.quadraticCurveTo(midX, midY, x1, y1);
+  if (tension > 0.6) {
+    // Above 60% tension the line pulls perfectly straight
+    ctx.lineTo(x1, y1);
+  } else {
+    // Slack line hangs with a smooth catenary sag between rod tip and float
+    const slack = (0.6 - tension) / 0.6;
+    const midX = (x0 + x1) * 0.5;
+    const midY = (y0 + y1) * 0.5 + slack * slack * 54;
+    ctx.quadraticCurveTo(midX, midY, x1, y1);
+  }
   ctx.stroke();
   ctx.restore();
 }

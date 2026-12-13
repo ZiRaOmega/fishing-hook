@@ -142,7 +142,19 @@ function drawTensionPanel(ctx, g) {
   const h = 114;
   const pct = clamp(f.tension, 0, 1);
   const danger = pct >= 0.78;
-  roundBox(ctx, x, y, w, h, 12, 'rgba(13, 22, 32, 0.90)', danger ? '#ff5742' : 'rgba(220, 238, 244, 0.35)', danger ? 2.5 : 1.5);
+  const critical = pct > 0.85;
+  const pulse = critical ? 0.55 + 0.45 * Math.abs(Math.sin(g.t * 7.5)) : 1;
+  roundBox(
+    ctx,
+    x,
+    y,
+    w,
+    h,
+    12,
+    'rgba(13, 22, 32, 0.90)',
+    critical ? `rgba(255, 72, 54, ${pulse.toFixed(3)})` : danger ? '#ff5742' : 'rgba(220, 238, 244, 0.35)',
+    critical ? 3.2 : danger ? 2.5 : 1.5,
+  );
 
   ctx.fillStyle = '#f8f2df';
   ctx.font = `800 18px ${FONT}`;
@@ -163,6 +175,12 @@ function drawTensionPanel(ctx, g) {
   tg.addColorStop(0.84, '#f05a38');
   tg.addColorStop(1, '#ff2626');
   roundBox(ctx, bx, by, Math.max(10, bw * pct), 22, 9, tg);
+  if (critical) {
+    ctx.save();
+    roundBox(ctx, bx - 3, by - 3, bw + 6, 28, 11, null, `rgba(255, 62, 46, ${(pulse * 0.58).toFixed(3)})`, 3.5);
+    roundBox(ctx, bx - 1, by - 1, bw + 2, 24, 10, null, `rgba(255, 228, 132, ${pulse.toFixed(3)})`, 2.2);
+    ctx.restore();
+  }
   ctx.fillStyle = '#ffffff';
   ctx.font = `800 13px ${MONO}`;
   ctx.textAlign = 'right';
