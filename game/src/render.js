@@ -303,13 +303,15 @@ export function renderGame(ctx, g) {
   } else if (g.mode === 'wait' && g.cast) {
     const biteAlert = Boolean(g.bite && g.bite.phase === 'take');
     const fy = WATER.surfaceY + g.cast.bob;
-    drawLine(ctx, tip.x, tip.y, g.cast.x, fy, biteAlert ? 0.34 : 0.16, biteAlert ? '#ffd36b' : '#dfe8ee');
+    const floatY = fy + (biteAlert ? 6 : 0);
+    if (biteAlert) drawBiteRings(ctx, g.cast.x, WATER.surfaceY + 2, g.t);
+    drawLine(ctx, tip.x, tip.y, g.cast.x, floatY, biteAlert ? 0.34 : 0.16, biteAlert ? '#ffd36b' : '#dfe8ee');
     const hk = hookPosition(g);
     if (hk) {
       ctx.strokeStyle = 'rgba(220, 236, 240, 0.6)';
       ctx.lineWidth = 1.3;
       ctx.beginPath();
-      ctx.moveTo(g.cast.x, fy + 8);
+      ctx.moveTo(g.cast.x, floatY + 8);
       ctx.lineTo(hk.x, hk.y);
       ctx.stroke();
       // Bait bead & live depth readout next to hook
@@ -326,7 +328,7 @@ export function renderGame(ctx, g) {
       ctx.fillText(`${g.cast.depth.toFixed(1)}m`, hk.x - 10, hk.y + 4);
       ctx.textAlign = 'left';
     }
-    drawFloat(ctx, g.cast.x, fy, g.cast.dip, biteAlert);
+    drawFloat(ctx, g.cast.x, floatY, g.cast.dip, biteAlert);
   } else if (g.mode === 'fight' && g.fight) {
     const f = g.fight;
     const scale = f.leap > 0 ? 1.3 : 1.18;
@@ -371,6 +373,28 @@ export function renderGame(ctx, g) {
   ctx.restore();
 }
 
+/** Three expanding concentric rings around the float during a live bite so a still frame reads unmistakably. */
+function drawBiteRings(ctx, x, y, t) {
+  ctx.save();
+  const baseRadii = [34, 56, 80];
+  const colours = [
+    'rgba(255, 118, 86, 0.92)',
+    'rgba(255, 214, 108, 0.78)',
+    'rgba(242, 252, 255, 0.62)',
+  ];
+  for (let i = 0; i < 3; i++) {
+    const expand = ((t * 1.15 + i * 0.33) % 1) * 14;
+    const rx = baseRadii[i] + expand;
+    const ry = rx * 0.27;
+    ctx.strokeStyle = colours[i];
+    ctx.lineWidth = 2.6 - i * 0.45;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawLightColumn(ctx, g, lightX, lightY, pal) {
   const isNight = g.hour >= 19.2;
   const rgbStr = isNight ? '210, 228, 255' : '255, 222, 148';
@@ -380,18 +404,11 @@ function drawLightColumn(ctx, g, lightX, lightY, pal) {
 
   ctx.save();
   // Vertical soft gradient column from light source down to the waterline and upper water
-  const colW = 136;
   const vGrad = ctx.createLinearGradient(0, topY, 0, surfY + 72);
   vGrad.addColorStop(0, `rgba(${rgbStr}, 0.04)`);
   vGrad.addColorStop(0.45, `rgba(${rgbStr}, 0.22)`);
   vGrad.addColorStop(0.76, `rgba(${rgbStr}, 0.34)`);
   vGrad.addColorStop(1, `rgba(${rgbStr}, 0)`);
-
-  const hMask = ctx.createLinearGradient(lightX - colW * 0.5, 0, lightX + colW * 0.5, 0);
-  hMask.addColorStop(0, 'rgba(0,0,0,0)');
-  hMask.addColorStop(0.5, 'rgba(0,0,0,1)');
-  hMask.addColorStop(1, 'rgba(0,0,0,0)');
-  void hMask;
 
   // Tapered soft vertical light shaft (narrower at source, wider at waterline)
   const layers = [
