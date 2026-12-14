@@ -1,8 +1,9 @@
 // Interface kept out of the water: top strip (clock, quota, coins, catch count, gear),
-// cast power bar, fight tension gauge, catch showcase card, lakeside market, and day summary.
+// ON THE LAKE live species panel, cast power bar, fight tension gauge, catch card, market, and summary.
 import { BAITS, FONT, HOOKS, LINES, MONO, QUOTA, RODS, VIEW } from './config.js';
 import { clamp } from './random.js';
 import { spotAt } from './lake.js';
+import { SPECIES_BY_ID, describeLakeActivity } from './fish.js';
 import { castTargetX } from './cast.js';
 import { bestOfDay, dayWorth, unsoldCatches, unsoldValue } from './catch.js';
 import { formatHour, timePhase } from './day.js';
@@ -27,14 +28,80 @@ function roundBox(ctx, x, y, w, h, r, fill, stroke = null, lw = 1.5) {
 export function drawHud(ctx, g) {
   const hits = [];
   drawTopBar(ctx, g, hits);
+  const showLakePanel = g.mode !== 'shop' && g.mode !== 'summary';
+  if (showLakePanel) drawLakePanel(ctx, g);
   if (g.mode === 'charge' || (g.mode === 'wait' && g.cast && g.cast.age < 12)) drawPowerMeter(ctx, g);
   if (g.mode === 'wait' && g.bite && g.bite.phase === 'take') drawStrikeCallout(ctx, g);
   if (g.mode === 'fight' && g.fight) drawTensionPanel(ctx, g);
   if (g.mode === 'catch' && g.lastCatch) drawCatchCard(ctx, g);
   if (g.mode === 'shop') drawMarketOverlay(ctx, g, hits);
   if (g.mode === 'summary') drawDaySummary(ctx, g, hits);
-  if (g.mode !== 'shop' && g.mode !== 'summary' && g.msg.t > 0) drawNoticeRibbon(ctx, g);
+  if (showLakePanel && g.msg.t > 0) drawNoticeRibbon(ctx, g);
   g.uiHits = hits;
+}
+
+/** Live panel beside the water listing every active species, hooked fish first, from simulation state. */
+function drawLakePanel(ctx, g) {
+  const rows = describeLakeActivity(g);
+  const x = 14;
+  const y = 532;
+  const w = 514;
+  const h = 176;
+  roundBox(ctx, x, y, w, h, 11, 'rgba(13, 24, 34, 0.90)', 'rgba(204, 226, 232, 0.30)', 1.5);
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffd56b';
+  ctx.font = `800 13px ${FONT}`;
+  ctx.fillText('ON THE LAKE', x + 14, y + 18);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#9ec0cc';
+  ctx.font = `700 11px ${MONO}`;
+  ctx.fillText(`${rows.length} ACTIVE SPECIES`, x + w - 14, y + 18);
+  ctx.textAlign = 'left';
+
+  // Hairline divider under header
+  ctx.strokeStyle = 'rgba(204, 226, 232, 0.16)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x + 12, y + 31);
+  ctx.lineTo(x + w - 12, y + 31);
+  ctx.stroke();
+
+  const visible = rows.slice(0, 7);
+  const rowH = Math.min(22, Math.floor((h - 38) / Math.max(1, visible.length)));
+  for (let i = 0; i < visible.length; i++) {
+    const r = visible[i];
+    const ry = y + 35 + i * rowH;
+    const midY = ry + rowH * 0.5;
+    if (r.highlight) {
+      roundBox(
+        ctx,
+        x + 8,
+        ry + 1,
+        w - 16,
+        rowH - 2,
+        6,
+        r.highlight === 'hooked' ? 'rgba(235, 92, 62, 0.24)' : 'rgba(242, 193, 78, 0.20)',
+        r.highlight === 'hooked' ? 'rgba(255, 118, 86, 0.72)' : 'rgba(255, 213, 107, 0.65)',
+        1.2,
+      );
+    }
+    const sp = SPECIES_BY_ID[r.species];
+    ctx.fillStyle = r.highlight === 'hooked' ? '#ff7c66' : sp ? sp.art.fin : '#9ec4d0';
+    ctx.beginPath();
+    ctx.arc(x + 19, midY, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = r.highlight ? '#ffe8a4' : '#f2f7f8';
+    ctx.font = `800 12.5px ${FONT}`;
+    ctx.fillText(r.name, x + 30, midY);
+    const nameW = ctx.measureText(r.name).width;
+
+    ctx.fillStyle = r.highlight ? '#fff4d6' : '#bfd6de';
+    ctx.font = `${r.highlight ? 700 : 600} 12px ${FONT}`;
+    ctx.fillText(` \u2014 ${r.detail}`, x + 30 + nameW, midY);
+  }
 }
 
 function drawTopBar(ctx, g, hits) {
@@ -202,7 +269,7 @@ function drawCatchCard(ctx, g) {
   const cx = 290;
   const cy = 96;
   const cw = 490;
-  const ch = 430;
+  const ch = 424;
   roundBox(ctx, cx, cy, cw, ch, 16, 'rgba(13, 26, 36, 0.94)', '#f2c14e', 2.8);
 
   ctx.fillStyle = '#ffd56b';
@@ -215,8 +282,8 @@ function drawCatchCard(ctx, g) {
   ctx.fillText(c.name.toUpperCase(), cx + cw / 2, cy + 68);
 
   // Showcase plaque for the held-up fish
-  roundBox(ctx, cx + 28, cy + 92, cw - 56, 176, 12, 'rgba(30, 62, 78, 0.72)', 'rgba(200, 232, 240, 0.25)', 1.5);
-  drawFish(ctx, c.species, cx + cw / 2, cy + 180, 320, 1, -0.05, 0.3, 1);
+  roundBox(ctx, cx + 28, cy + 92, cw - 56, 174, 12, 'rgba(30, 62, 78, 0.72)', 'rgba(200, 232, 240, 0.25)', 1.5);
+  drawFish(ctx, c.species, cx + cw / 2, cy + 179, 320, 1, -0.05, 0.3, 1);
 
   // Big metrics: weight, length, value
   const stats = [
@@ -226,13 +293,13 @@ function drawCatchCard(ctx, g) {
   ];
   for (let i = 0; i < stats.length; i++) {
     const sx = cx + 28 + i * 148;
-    roundBox(ctx, sx, cy + 284, 138, 66, 10, 'rgba(255,255,255,0.08)');
+    roundBox(ctx, sx, cy + 282, 138, 64, 10, 'rgba(255,255,255,0.08)');
     ctx.fillStyle = '#9fc0cc';
     ctx.font = `700 12px ${FONT}`;
-    ctx.fillText(stats[i].label, sx + 69, cy + 304);
+    ctx.fillText(stats[i].label, sx + 69, cy + 301);
     ctx.fillStyle = stats[i].col;
     ctx.font = `800 22px ${MONO}`;
-    ctx.fillText(stats[i].val, sx + 69, cy + 332);
+    ctx.fillText(stats[i].val, sx + 69, cy + 329);
   }
 
   // Quota ticking strip inside card
@@ -240,15 +307,15 @@ function drawCatchCard(ctx, g) {
   ctx.textAlign = 'left';
   ctx.fillStyle = '#d3e5ec';
   ctx.font = `700 14px ${FONT}`;
-  ctx.fillText(`DAILY QUOTA: ${g.catchKg.toFixed(2)} / ${g.quotaKg} kg${g.quotaPaid ? '  (BONUS PAID!)' : ''}`, cx + 28, cy + 374);
-  roundBox(ctx, cx + 28, cy + 388, cw - 56, 18, 9, 'rgba(255,255,255,0.14)');
-  roundBox(ctx, cx + 28, cy + 388, Math.max(12, (cw - 56) * qFrac), 18, 9, g.quotaPaid ? '#6be28a' : '#f2b84b');
+  ctx.fillText(`DAILY QUOTA: ${g.catchKg.toFixed(2)} / ${g.quotaKg} kg${g.quotaPaid ? '  (BONUS PAID!)' : ''}`, cx + 28, cy + 370);
+  roundBox(ctx, cx + 28, cy + 384, cw - 56, 18, 9, 'rgba(255,255,255,0.14)');
+  roundBox(ctx, cx + 28, cy + 384, Math.max(12, (cw - 56) * qFrac), 18, 9, g.quotaPaid ? '#6be28a' : '#f2b84b');
 
   // Catch ledger panel on the right showing today's counted fish
   const lx = 804;
   const ly = 96;
   const lw = 448;
-  const lh = 430;
+  const lh = 424;
   roundBox(ctx, lx, ly, lw, lh, 16, 'rgba(13, 26, 36, 0.94)', 'rgba(180, 218, 228, 0.45)', 2);
   ctx.fillStyle = '#f8f0dc';
   ctx.font = `800 20px ${FONT}`;
@@ -262,7 +329,7 @@ function drawCatchCard(ctx, g) {
   const recent = g.ledger.slice(-6).reverse();
   for (let i = 0; i < recent.length; i++) {
     const item = recent[i];
-    const ry = ly + 58 + i * 58;
+    const ry = ly + 56 + i * 58;
     const isLatest = item === c;
     roundBox(ctx, lx + 16, ry, lw - 32, 50, 8, isLatest ? 'rgba(242, 193, 78, 0.22)' : 'rgba(255,255,255,0.06)', isLatest ? '#f2c14e' : null, 1.5);
     drawFish(ctx, item.species, lx + 56, ry + 25, 50, 1, 0, 0, 1);
@@ -460,13 +527,17 @@ function drawDaySummary(ctx, g, hits) {
 function drawNoticeRibbon(ctx, g) {
   const cols = { info: '#132432', good: '#173b2c', bite: '#6e2319', bad: '#511c20' };
   const border = { info: '#88b8ca', good: '#6be28a', bite: '#ffd56b', bad: '#ff7a66' };
-  const w = Math.min(720, Math.max(300, g.msg.text.length * 8.4 + 40));
-  const x = (VIEW.width - w) * 0.5;
+  // Sit cleanly to the right of the ON THE LAKE panel so the two never overlap
+  const leftEdge = 542;
+  const rightEdge = VIEW.width - 16;
+  const avail = rightEdge - leftEdge;
+  const w = Math.min(avail, Math.max(300, g.msg.text.length * 8.1 + 36));
+  const x = leftEdge + (avail - w) * 0.5;
   const y = VIEW.height - 46;
   roundBox(ctx, x, y, w, 34, 9, cols[g.msg.kind] ?? cols.info, border[g.msg.kind] ?? border.info, 1.5);
   ctx.fillStyle = '#f8f4e8';
   ctx.font = `700 14px ${FONT}`;
   ctx.textAlign = 'center';
-  ctx.fillText(g.msg.text, VIEW.width * 0.5, y + 18);
+  ctx.fillText(g.msg.text, x + w * 0.5, y + 18);
   ctx.textAlign = 'left';
 }

@@ -1,8 +1,8 @@
 // Fighting a hooked fish: line tension rises when reeling against a run and drops when left slack.
-// Too tight snaps the line; too loose throws the hook; reading runs and turns brings the fish home.
-import { CAST, HOOKS, LINES, RODS, WATER } from './config.js';
+// Too tight snaps the line; too loose throws the hook; thin lines take extra shelf drag over The Drop-off.
+import { CAST, HOOKS, LINES, RODS, SPOT_RULES, WATER } from './config.js';
 import { clamp, range } from './random.js';
-import { addRing, addSplash, addText, bedY, say } from './lake.js';
+import { addRing, addSplash, addText, bedY, say, spotAt } from './lake.js';
 import { SPECIES_BY_ID, fishLength } from './fish.js';
 
 /** Start a fight from the hooked bite; returns the live fight state. */
@@ -167,11 +167,14 @@ export function updateFight(g, input, dt) {
     }
   }
 
-  // Tension dynamics: high during reel+run, falls when idle
+  // Tension dynamics: high during reel+run, falls when idle.
+  // Drop-off rule (config.js SPOT_RULES.dropoff): thin lines (<12 lb) suffer +18% shelf drag over The Drop-off.
   const resist = (f.state === 'run' ? 1.12 : f.state === 'sulk' ? 0.78 : f.state === 'leap' ? 0.95 : 0.36) * strength;
   const lineFactor = 1.16 - 0.34 * line.strength;
+  const onDropoff = spotAt(f.x).id === 'dropoff';
+  const shelfDrag = onDropoff && line.strength <= SPOT_RULES.dropoff.thinLineMax ? 1 + SPOT_RULES.dropoff.thinLinePenalty : 1;
   if (reeling) {
-    const rise = (0.38 + resist * 0.74) * lineFactor;
+    const rise = (0.38 + resist * 0.74) * lineFactor * shelfDrag;
     f.tension = clamp(f.tension + rise * dt, 0, 1.05);
   } else {
     const fall = f.state === 'run' ? 0.34 : 0.52;

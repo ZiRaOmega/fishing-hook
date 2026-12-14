@@ -1,11 +1,11 @@
 // The lake renderer: sky palette by hour, distant hills, water cross-section, sun shafts,
-// lakebed structure, weeds, cruising fish, curved taut/slack line, active bite/fight, and HUD.
-import { VIEW, WATER, FONT, MONO } from './config.js';
+// fallen alder, mill timbers, weeds, cruising fish, spot rules, curved/straight line, and HUD.
+import { VIEW, WATER, FONT, MONO, SPOT_RULES } from './config.js';
 import { clamp, lerp } from './random.js';
 import { BED, SPOTS, bedY } from './lake.js';
 import { fishLength } from './fish.js';
 import { hookPosition, rodTip } from './cast.js';
-import { drawBoatAndAngler, drawFish, drawFloat, drawSnags, drawSteeple } from './art.js';
+import { drawBoatAndAngler, drawFallenAlder, drawFish, drawFloat, drawMillTimbers, drawSnags, drawSteeple } from './art.js';
 import { drawHud } from './hud.js';
 
 const SKY_KEYS = [
@@ -41,7 +41,7 @@ function skyAt(hour) {
   return SKY_KEYS[SKY_KEYS.length - 1];
 }
 
-/** Draw the full game scene (sky, lake cross-section, flora, fish, line, boat, particles, HUD). */
+/** Draw the full game scene (sky, lake cross-section, structures, fish, rule callout, line, boat, HUD). */
 export function renderGame(ctx, g) {
   const W = VIEW.width;
   const H = VIEW.height;
@@ -100,7 +100,7 @@ export function renderGame(ctx, g) {
   ctx.fill();
   ctx.globalAlpha = 1;
 
-  // Shoreline pines on the far bank & reeds/cattails on the near shallows
+  // Shoreline pines on the far bank & reeds/cattails on the near shore
   drawShoreFlora(ctx, g.t, pal.dusk);
 
   // Water cross-section body
@@ -117,7 +117,7 @@ export function renderGame(ctx, g) {
   ctx.rect(0, WATER.surfaceY, W, H - WATER.surfaceY);
   ctx.clip();
   for (let i = 0; i < 6; i++) {
-    const rx = 210 + i * 180 + Math.sin(g.t * 0.4 + i) * 14;
+    const rx = 140 + i * 195 + Math.sin(g.t * 0.4 + i) * 14;
     const rg = ctx.createLinearGradient(rx, WATER.surfaceY, rx + 50, H);
     rg.addColorStop(0, 'rgba(215, 245, 235, 0.10)');
     rg.addColorStop(0.7, 'rgba(130, 200, 210, 0.02)');
@@ -140,7 +140,9 @@ export function renderGame(ctx, g) {
   }
   ctx.restore();
 
-  // Drowned steeple & snag trees (span water & sky)
+  // Submerged structures across the entire cross-section
+  drawFallenAlder(ctx);
+  drawMillTimbers(ctx);
   drawSteeple(ctx, pal.dusk);
   drawSnags(ctx);
 
@@ -220,18 +222,18 @@ export function renderGame(ctx, g) {
   }
   ctx.restore();
 
-  // Spot labels positioned cleanly so the notice ribbon never clips deep spots
+  // Every named lake spot labelled cleanly along the bed (left shore to snag trees)
   ctx.save();
   ctx.font = `800 13px ${FONT}`;
   ctx.textAlign = 'center';
   for (const sp of SPOTS) {
-    if (sp.id === 'reeds' || sp.id === 'bank') continue;
-    const cx = (sp.x0 + sp.x1) * 0.5;
+    if (sp.id === 'bank') continue;
+    const cx = sp.labelX ?? (sp.x0 + sp.x1) * 0.5;
     const base = bedY(cx);
-    const cy = base > H - 90 ? base - 16 : base + 24;
-    ctx.fillStyle = 'rgba(10, 18, 24, 0.72)';
+    const cy = base > H - 90 ? base - 16 : base + 22;
+    ctx.fillStyle = 'rgba(10, 18, 24, 0.78)';
     ctx.fillText(sp.name.toUpperCase(), cx + 1, cy + 1);
-    ctx.fillStyle = 'rgba(232, 240, 226, 0.86)';
+    ctx.fillStyle = 'rgba(235, 243, 228, 0.90)';
     ctx.fillText(sp.name.toUpperCase(), cx, cy);
   }
   ctx.restore();
@@ -248,17 +250,22 @@ export function renderGame(ctx, g) {
     }
   }
 
-  // Cruising ambient fish & shoal
+  // Cruising ambient fish & shoal (drawn at their true lake model depths)
   for (const f of g.fishes) {
-    const len = f.shoal ? 20 : fishLength(f.entry) * 0.78;
-    const alpha = f.shoal ? 0.55 : 0.72;
+    const len = f.shoal ? 20 : fishLength(f.entry) * 0.82;
+    const alpha = f.shoal ? 0.62 : 0.80;
     drawFish(ctx, f.entry.species, f.x, f.y, len, f.dir, f.tilt, f.phase, alpha);
   }
 
   // Approaching / nibbling biter fish
   if (g.mode === 'wait' && g.bite && g.bite.fish) {
     const bf = g.bite.fish;
-    drawFish(ctx, bf.entry.species, bf.x, bf.y, bf.len, bf.dir, 0, bf.phase, 0.94);
+    drawFish(ctx, bf.entry.species, bf.x, bf.y, bf.len, bf.dir, 0, bf.phase, 0.96);
+  }
+
+  // On-water rule annotation showing the live Drop-off rule (SPOT_RULES.dropoff) right where it applies
+  if (g.mode !== 'catch' && g.mode !== 'shop' && g.mode !== 'summary') {
+    drawSpotRuleCallout(ctx);
   }
 
   // Shimmering column of light from the sun (or moon at night) down to the waterline with 5 drifting glints
@@ -373,6 +380,55 @@ export function renderGame(ctx, g) {
   ctx.restore();
 }
 
+/**
+ * On-water rule annotation anchored directly to The Drop-off rock shelf.
+ * The numbers (+25% bites, +18% drag on lines under 12 lb) are read directly from
+ * config.js SPOT_RULES.dropoff and enforced in fish.js (chooseBiter/planBite) and reel.js (updateFight).
+ */
+function drawSpotRuleCallout(ctx) {
+  const rule = SPOT_RULES.dropoff;
+  const bitePct = Math.round(rule.biteBonus * 100);
+  const dragPct = Math.round(rule.thinLinePenalty * 100);
+  const bx = 678;
+  const by = 446;
+  const bw = 172;
+  const bh = 58;
+  const tipX = 710;
+  const tipY = 538;
+
+  ctx.save();
+  // Thin gold leader line pointing straight to the drop-off ledge where the rule applies
+  ctx.strokeStyle = 'rgba(255, 213, 107, 0.82)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(bx + 42, by + bh);
+  ctx.lineTo(tipX, tipY);
+  ctx.stroke();
+  ctx.fillStyle = '#ffd56b';
+  ctx.beginPath();
+  ctx.arc(tipX, tipY, 3.6, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Translucent dark-water card sitting right on the Drop-off water pocket
+  ctx.beginPath();
+  ctx.roundRect(bx, by, bw, bh, 8);
+  ctx.fillStyle = 'rgba(11, 24, 34, 0.80)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 213, 107, 0.68)';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffd56b';
+  ctx.font = `800 12px ${FONT}`;
+  ctx.fillText(`DROP-OFF: +${bitePct}% BITES`, bx + 11, by + 18);
+  ctx.fillStyle = '#e4f2f6';
+  ctx.font = `700 11.5px ${MONO}`;
+  ctx.fillText(`+${dragPct}% drag <${rule.labelLb} lb line`, bx + 11, by + 39);
+  ctx.restore();
+}
+
 /** Three expanding concentric rings around the float during a live bite so a still frame reads unmistakably. */
 function drawBiteRings(ctx, x, y, t) {
   ctx.save();
@@ -466,9 +522,9 @@ function drawClouds(ctx, t, pal) {
 function drawShoreFlora(ctx, t, dusk) {
   ctx.save();
   // Cattails & shore reeds on the left bank
-  for (let i = 0; i < 8; i++) {
-    const x = 14 + i * 11;
-    const base = bedY(x) + 6;
+  for (let i = 0; i < 6; i++) {
+    const x = 10 + i * 9;
+    const base = Math.min(312, bedY(x) + 12);
     const h = 54 + (i % 3) * 18;
     const sway = Math.sin(t * 1.4 + i) * 4;
     ctx.strokeStyle = dusk > 0.5 ? '#2b3d2f' : '#3b5838';

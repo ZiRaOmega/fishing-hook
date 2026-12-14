@@ -1,5 +1,5 @@
 // Casting and waiting: power sweeps smoothly, the float flies on a clean arc, lands with rings,
-// and holds at the chosen depth. Snag Trees can hang the hook on the way in.
+// and holds at the chosen depth. Every spot from Fallen Alder to Snag Trees is castable.
 import { CAST, ROD, RODS, WATER } from './config.js';
 import { clamp, lerp } from './random.js';
 import { addRing, addSplash, bedY, depthAt, say, spotAt } from './lake.js';
@@ -26,7 +26,7 @@ export function rodTip(poseName, bend = 0) {
 export function castTargetX(g, power) {
   const rod = RODS[g.gear.rod];
   const reach = CAST.minDist + (CAST.maxDist * rod.reach - CAST.minDist) * clamp(power, 0, 1);
-  return clamp(ROD.poses.cast.x + 150 + reach, 260, 1140);
+  return clamp(218 + reach, 220, 1140);
 }
 
 /** Launch the float from the rod tip to `targetX`. */

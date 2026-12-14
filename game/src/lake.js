@@ -4,16 +4,39 @@ import { WATER } from './config.js';
 import { range } from './random.js';
 
 export const SPOTS = [
-  { id: 'reeds', name: 'Reed Shallows', x0: 0, x1: 330 },
-  { id: 'weeds', name: 'The Weedbed', x0: 330, x1: 660 },
-  { id: 'dropoff', name: 'The Drop-off', x0: 660, x1: 820 },
-  { id: 'steeple', name: 'Sunken Steeple', x0: 820, x1: 960 },
-  { id: 'snags', name: 'Snag Trees', x0: 960, x1: 1110 },
-  { id: 'bank', name: 'Far Bank', x0: 1110, x1: 1280 },
+  { id: 'log', name: 'Fallen Alder', x0: 0, x1: 285, labelX: 184 },
+  { id: 'mill', name: 'Mill Timbers', x0: 285, x1: 455, labelX: 372 },
+  { id: 'weeds', name: 'The Weedbed', x0: 455, x1: 660, labelX: 558 },
+  { id: 'dropoff', name: 'The Drop-off', x0: 660, x1: 820, labelX: 740 },
+  { id: 'steeple', name: 'Sunken Steeple', x0: 820, x1: 960, labelX: 890 },
+  { id: 'snags', name: 'Snag Trees', x0: 960, x1: 1110, labelX: 1035 },
+  { id: 'bank', name: 'Far Bank', x0: 1110, x1: 1280, labelX: 1200 },
 ];
+
 /** The bed's profile: shore to shore, left to right, in screen y. */
-export const BED = [[0, 236], [40, 268], [90, 330], [160, 366], [260, 382], [470, 404], [560, 428], [660, 436], [740, 590], [820, 646], [960, 664], [1110, 650], [1180, 520], [1232, 304], [1280, 246]];
-/** The drowned church tower, and the three dead trees standing in the water to its right. */
+export const BED = [
+  [0, 236],
+  [28, 286],
+  [66, 396],
+  [124, 474],
+  [208, 486],
+  [285, 482],
+  [372, 478],
+  [455, 454],
+  [560, 444],
+  [660, 446],
+  [740, 594],
+  [820, 648],
+  [960, 664],
+  [1110, 650],
+  [1180, 520],
+  [1232, 304],
+  [1280, 246],
+];
+
+/** Submerged structures across the drowned valley: fallen alder, old mill timbers, church steeple, and snags. */
+export const FALLEN_ALDER = { rootX: 46, rootY: 318, tipX: 258, tipY: 468 };
+export const MILL_TIMBERS = { x0: 300, x1: 444, wheelX: 398, wheelY: 442, wheelR: 34 };
 export const STEEPLE = { x: 892, half: 34, spire: 196, belfry: 234, wall: 272, bed: 660 };
 export const SNAGS = [{ x: 990, top: 170 }, { x: 1046, top: 124 }, { x: 1100, top: 188 }];
 
@@ -42,17 +65,17 @@ export function buildLake(rng) {
   const motes = [];
   const bubbles = [];
   const glints = [];
-  for (let x = 338; x < 656; x += range(rng, 6, 12)) {
-    stalks.push({ x, base: bedY(x), h: range(rng, 26, 88), w: range(rng, 3, 6), phase: rng() * 6.28, tone: rng() });
+  for (let x = 462; x < 656; x += range(rng, 6, 11)) {
+    stalks.push({ x, base: bedY(x), h: range(rng, 34, 96), w: range(rng, 3, 6), phase: rng() * 6.28, tone: rng() });
   }
-  for (let i = 0; i < 16; i++) pads.push({ x: range(rng, 470, 654), r: range(rng, 9, 17), tone: rng(), phase: rng() * 6.28 });
-  for (let i = 0; i < 46; i++) {
-    const x = range(rng, 20, 1260);
+  for (let i = 0; i < 15; i++) pads.push({ x: range(rng, 466, 650), r: range(rng, 9, 17), tone: rng(), phase: rng() * 6.28 });
+  for (let i = 0; i < 52; i++) {
+    const x = range(rng, 24, 1260);
     stones.push({ x, y: bedY(x) + range(rng, 0, 10), rx: range(rng, 3, 11), ry: range(rng, 2, 5), tone: rng() });
   }
-  for (let i = 0; i < 80; i++) motes.push({ x: rng() * 1280, y: range(rng, 312, 700), r: range(rng, 0.6, 1.8), phase: rng() * 6.28, speed: range(rng, 2, 7) });
-  for (let i = 0; i < 5; i++) bubbles.push({ x: range(rng, 350, 640), phase: rng() * 6.28, period: range(rng, 3, 6) });
-  for (let i = 0; i < 70; i++) glints.push({ x: range(rng, 380, 800), y: range(rng, 0, 9), phase: rng() * 6.28, len: range(rng, 3, 12) });
+  for (let i = 0; i < 84; i++) motes.push({ x: rng() * 1280, y: range(rng, 312, 680), r: range(rng, 0.6, 1.8), phase: rng() * 6.28, speed: range(rng, 2, 7) });
+  for (let i = 0; i < 6; i++) bubbles.push({ x: range(rng, 300, 640), phase: rng() * 6.28, period: range(rng, 3, 6) });
+  for (let i = 0; i < 76; i++) glints.push({ x: range(rng, 120, 860), y: range(rng, 0, 9), phase: rng() * 6.28, len: range(rng, 3, 12) });
   return { stalks, pads, stones, motes, bubbles, glints };
 }
 

@@ -52,13 +52,13 @@ export function stageShot(name, seed = 7) {
     g.gear = { rod: 1, line: 1, hook: 1, bait: 0 };
     stockLake(g);
     const first = rollCatch('perch', g.rng, 32, 1);
-    g.ledger.push({ ...first, hour: 7.8, spot: 480, sold: false, isBest: true });
+    g.ledger.push({ ...first, hour: 7.8, spot: 200, sold: false, isBest: true });
     g.catchKg = first.weightKg;
     g.stats.caught = 1;
 
-    // Cast to the weedbed edge and step until the bite opens so float dip + rings + warning read
+    // Cast into The Weedbed and step until the bite opens so float dip + rings + warning read
     g.force = { ...rollCatch('tench', g.rng, 48, 1), delay: 0.7 };
-    const bot = createBotInput({ power: 0.46 });
+    const bot = createBotInput({ power: 0.48 });
     for (let i = 0; i < 600; i++) {
       bot.decide(g);
       const holdBack = g.mode === 'wait' && g.bite && g.bite.phase === 'take'
@@ -85,7 +85,7 @@ export function stageShot(name, seed = 7) {
     g.wantDepth = 2.4;
     stockLake(g);
     g.force = { ...rollCatch('pike', g.rng, 98, 2), weightKg: 7.4, value: 212, delay: 0.5 };
-    const bot = createBotInput({ power: 0.68, maxTension: 0.92, minTension: 0.5 });
+    const bot = createBotInput({ power: 0.62, maxTension: 0.92, minTension: 0.5 });
     for (let i = 0; i < 900; i++) {
       bot.decide(g);
       stepOnce(g, bot);

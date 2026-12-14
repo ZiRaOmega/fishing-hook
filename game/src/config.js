@@ -1,4 +1,4 @@
-// Tidewater's numbers: the view, the day, the water, the rod, and the four kinds of tackle.
+// Tidewater's numbers: the view, the day, the water, the rod, spot rules, and the four kinds of tackle.
 export const VIEW = { width: 1280, height: 720 };
 export const STEP = 1 / 60;
 export const DAY = { start: 6, end: 20, secondsPerHour: 30 };
@@ -14,7 +14,22 @@ export const ROD = {
     hold: { x: 194, y: 218, angle: -34 },
   },
 };
-export const CAST = { minDist: 70, maxDist: 700, gravity: 650, snagFrom: 960, snagOdds: 0.3, landAt: 95 };
+export const CAST = { minDist: 18, maxDist: 920, gravity: 650, snagFrom: 960, snagOdds: 0.3, landAt: 95 };
+
+/**
+ * Real gameplay rules tied to specific lake spots.
+ * Enforced in fish.js (chooseBiter / planBite) and reel.js (updateFight),
+ * and formatted verbatim onto the water annotation in render.js.
+ */
+export const SPOT_RULES = {
+  dropoff: {
+    biteBonus: 0.25,       // +25% strike chance & faster bite approach on the drop-off shelf
+    thinLineMax: 0.9,      // lines under 12 lb Braid (3 lb Gut = 0.8, 6 lb Silk = 0.9) rub the rock ledge
+    thinLinePenalty: 0.18, // +18% tension rise when reeling a fish over the drop-off on a thin line
+    labelLb: 12,
+  },
+};
+
 export const RODS = [
   { name: 'Willow Pole', price: 0, reach: 0.78, reel: 1, lift: 1, note: 'A cut switch. Soft, short and forgiving.' },
   { name: 'Reed Whisker', price: 60, reach: 0.9, reel: 1.2, lift: 1.12, note: 'Winds in a middling fish without tiring the wrist.' },

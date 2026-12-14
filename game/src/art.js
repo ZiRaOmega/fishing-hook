@@ -1,9 +1,9 @@
 // Procedural artwork: species-accurate fish illustrations, the angler's skiff, bending rod,
-// cork float, drowned church steeple, and standing snag trees.
+// cork float, fallen alder, sunken mill timbers, drowned church steeple, and standing snag trees.
 import { WATER } from './config.js';
 import { hash } from './random.js';
 import { SPECIES_BY_ID } from './fish.js';
-import { STEEPLE, SNAGS, bedY } from './lake.js';
+import { FALLEN_ALDER, MILL_TIMBERS, SNAGS, STEEPLE, bedY } from './lake.js';
 
 /** Draw any species centred at (x, y), facing `dir` (+1 right, -1 left), scaled to pixel length `len`. */
 export function drawFish(ctx, speciesId, x, y, len, dir = 1, tilt = 0, wag = 0, alpha = 1) {
@@ -228,6 +228,178 @@ export function drawFish(ctx, speciesId, x, y, len, dir = 1, tilt = 0, wag = 0, 
   ctx.arc(ex - er * 0.2, ey - er * 0.24, er * 0.24, 0, Math.PI * 2);
   ctx.fill();
 
+  ctx.restore();
+}
+
+/** Draw the submerged fallen alder leaning from the near bank into the left basin (perch & roach cover). */
+export function drawFallenAlder(ctx) {
+  const f = FALLEN_ALDER;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, WATER.surfaceY, 1280, 720 - WATER.surfaceY);
+  ctx.clip();
+
+  // Soft shadow cast on the silt bed under the trunk
+  ctx.strokeStyle = 'rgba(8, 18, 24, 0.42)';
+  ctx.lineWidth = 22;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(f.rootX + 20, f.rootY + 42);
+  ctx.quadraticCurveTo(156, 444, f.tipX, f.tipY + 10);
+  ctx.stroke();
+
+  // Main drowned trunk tapering down toward the bed
+  ctx.strokeStyle = '#3f3224';
+  ctx.lineWidth = 17;
+  ctx.beginPath();
+  ctx.moveTo(f.rootX, f.rootY + 12);
+  ctx.quadraticCurveTo(148, 412, f.tipX - 8, f.tipY - 2);
+  ctx.stroke();
+
+  // Upper bark highlight catching water light
+  ctx.strokeStyle = '#5c4b36';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(f.rootX + 6, f.rootY + 10);
+  ctx.quadraticCurveTo(148, 405, f.tipX - 18, f.tipY - 8);
+  ctx.stroke();
+
+  // Tangled submerged root crown near the bank
+  ctx.strokeStyle = '#33271c';
+  ctx.lineWidth = 5;
+  const roots = [
+    [f.rootX + 12, f.rootY + 20, 42, 376],
+    [f.rootX + 26, f.rootY + 34, 86, 426],
+    [f.rootX + 36, f.rootY + 40, 110, 466],
+  ];
+  for (const [x0, y0, x1, y1] of roots) {
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo((x0 + x1) * 0.5 - 8, (y0 + y1) * 0.5 + 10, x1, y1);
+    ctx.stroke();
+  }
+
+  // Spreading branches creating ambush pockets for perch & roach
+  const limbs = [
+    [138, 396, 174, 344, 6],
+    [174, 344, 212, 332, 3],
+    [170, 414, 224, 376, 5.5],
+    [224, 376, 266, 368, 2.8],
+    [206, 434, 266, 422, 4.5],
+    [152, 408, 134, 462, 4.5],
+    [214, 444, 246, 476, 4],
+  ];
+  for (const [x0, y0, x1, y1, lw] of limbs) {
+    ctx.strokeStyle = lw > 4 ? '#3c3023' : '#4f4130';
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+  }
+
+  // Mossy algae tufts clinging to the upper trunk
+  ctx.fillStyle = 'rgba(66, 114, 74, 0.55)';
+  for (const [mx, my, mr] of [[116, 376, 9], [164, 404, 11], [212, 432, 9], [180, 346, 7]]) {
+    ctx.beginPath();
+    ctx.ellipse(mx, my, mr, mr * 0.45, 0.45, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Draw the sunken oak mill timbers & half-buried waterwheel on the left-middle basin. */
+export function drawMillTimbers(ctx) {
+  const m = MILL_TIMBERS;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, WATER.surfaceY, 1280, 720 - WATER.surfaceY);
+  ctx.clip();
+
+  // Submerged stone mill-race footing blocks along the bed
+  const blocks = [
+    [300, 456, 42, 26],
+    [340, 460, 46, 24],
+    [408, 452, 36, 24],
+  ];
+  for (const [bx, by, bw, bh] of blocks) {
+    ctx.fillStyle = '#2d3b40';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = '#1b262a';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(bx, by, bw, bh);
+  }
+
+  // Half-buried spoked wooden millwheel resting behind the cribbing
+  ctx.save();
+  ctx.translate(m.wheelX, m.wheelY);
+  ctx.strokeStyle = '#473626';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(0, 0, m.wheelR, Math.PI * 0.88, Math.PI * 2.12);
+  ctx.stroke();
+  ctx.strokeStyle = '#5e4934';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, m.wheelR - 9, Math.PI * 0.9, Math.PI * 2.1);
+  ctx.stroke();
+  // Wheel spokes & paddle boards
+  for (let i = 0; i < 8; i++) {
+    const ang = (i / 8) * Math.PI * 2 + 0.25;
+    ctx.strokeStyle = '#3b2d1f';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(ang) * (m.wheelR + 5), Math.sin(ang) * (m.wheelR + 5));
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#2b2016';
+  ctx.beginPath();
+  ctx.arc(0, 0, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Vertical sunken oak pilings
+  const pilings = [
+    { x: 312, top: 394 },
+    { x: 356, top: 406 },
+    { x: 432, top: 414 },
+  ];
+  for (const p of pilings) {
+    const base = bedY(p.x) + 4;
+    ctx.fillStyle = '#3b2e21';
+    ctx.fillRect(p.x - 5, p.top, 10, base - p.top);
+    ctx.fillStyle = '#52412f';
+    ctx.fillRect(p.x - 5, p.top, 3, base - p.top);
+  }
+
+  // Heavy horizontal & leaning hand-hewn oak beams
+  ctx.strokeStyle = '#463727';
+  ctx.lineWidth = 9;
+  ctx.lineCap = 'butt';
+  ctx.beginPath();
+  ctx.moveTo(302, 424);
+  ctx.lineTo(384, 434);
+  ctx.moveTo(324, 452);
+  ctx.lineTo(442, 438);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#624e38';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(302, 420);
+  ctx.lineTo(384, 430);
+  ctx.moveTo(324, 448);
+  ctx.lineTo(442, 434);
+  ctx.stroke();
+
+  // Iron bolt heads & waterweed fringe on the beams
+  ctx.fillStyle = '#1e2528';
+  for (const [ix, iy] of [[312, 425], [356, 430], [356, 449], [432, 439]]) {
+    ctx.beginPath();
+    ctx.arc(ix, iy, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 
